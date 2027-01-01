@@ -1,0 +1,110 @@
+[
+  {
+    "id": "ssc-photo",
+    "exam": "SSC (CGL / CHSL / MTS)",
+    "label": "SSC Photo",
+    "docType": "photo",
+    "widthPx": 276,
+    "heightPx": 354,
+    "minKB": 20,
+    "maxKB": 50,
+    "outputFormat": "image/jpeg",
+    "note": "Common 3.5 \u00d7 4.5 cm ratio (~20\u201350 KB JPG). Verify latest notification."
+  },
+  {
+    "id": "ssc-signature",
+    "exam": "SSC (CGL / CHSL / MTS)",
+    "label": "SSC Signature",
+    "docType": "signature",
+    "widthPx": 315,
+    "heightPx": 157,
+    "minKB": 10,
+    "maxKB": 20,
+    "outputFormat": "image/jpeg",
+    "note": "Common 4.0 \u00d7 2.0 cm ratio (~10\u201320 KB JPG). Verify latest notification."
+  },
+  {
+    "id": "upsc-photo",
+    "exam": "UPSC CSE",
+    "label": "UPSC Photo",
+    "docType": "photo",
+    "widthPx": 350,
+    "heightPx": 350,
+    "minKB": 20,
+    "maxKB": 300,
+    "outputFormat": "image/jpeg",
+    "note": "Square format (350\u00d7350 min, 20\u2013300 KB JPG). Verify latest notification."
+  },
+  {
+    "id": "upsc-signature",
+    "exam": "UPSC CSE",
+    "label": "UPSC Signature",
+    "docType": "signature",
+    "widthPx": 350,
+    "heightPx": 350,
+    "minKB": 20,
+    "maxKB": 300,
+    "outputFormat": "image/jpeg",
+    "note": "Square format (350\u00d7350 min, 20\u2013300 KB JPG). Verify latest notification."
+  },
+  {
+    "id": "ibps-photo",
+    "exam": "IBPS / SBI Bank",
+    "label": "IBPS Photo",
+    "docType": "photo",
+    "widthPx": 200,
+    "heightPx": 230,
+    "minKB": 20,
+    "maxKB": 50,
+    "outputFormat": "image/jpeg",
+    "note": "Standard 200\u00d7230 px, 20\u201350 KB JPG."
+  },
+  {
+    "id": "ibps-signature",
+    "exam": "IBPS / SBI Bank",
+    "label": "IBPS Signature",
+    "docType": "signature",
+    "widthPx": 140,
+    "heightPx": 60,
+    "minKB": 10,
+    "maxKB": 20,
+    "outputFormat": "image/jpeg",
+    "note": "Standard 140\u00d760 px, 10\u201320 KB JPG (black ink recommended)."
+  },
+  {
+    "id": "gate-photo",
+    "exam": "GATE",
+    "label": "GATE Photo",
+    "docType": "photo",
+    "widthPx": 480,
+    "heightPx": 640,
+    "minKB": 5,
+    "maxKB": 600,
+    "outputFormat": "image/jpeg",
+    "note": "3:4 portrait aspect ratio (JPG). Verify current year brochure."
+  },
+  {
+    "id": "pan-photo",
+    "exam": "PAN Card (NSDL)",
+    "label": "PAN Photo",
+    "docType": "photo",
+    "widthPx": 213,
+    "heightPx": 213,
+    "minKB": 10,
+    "maxKB": 50,
+    "outputFormat": "image/jpeg",
+    "note": "Square ~2.5 \u00d7 2.5 cm at 200 DPI, max 50 KB JPG."
+  },
+  {
+    "id": "passport-india",
+    "exam": "Passport / Visa",
+    "label": "Passport Photo",
+    "docType": "photo",
+    "widthPx": 413,
+    "heightPx": 531,
+    "minKB": 20,
+    "maxKB": 200,
+    "outputFormat": "image/jpeg",
+    "note": "35 \u00d7 45 mm aspect ratio (300 DPI). Check portal-specific KB cap."
+  }
+]
