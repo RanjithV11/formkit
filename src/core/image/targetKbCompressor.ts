@@ -12,6 +12,8 @@ export interface CompressOptions {
   cleanSignature?: boolean;
   signatureThreshold?: number;
   autoCropSignature?: boolean;
+  removePortraitBg?: boolean;
+  portraitBgColor?: string;
   stampName?: string;
   stampDate?: string;
 }
@@ -57,7 +59,8 @@ function formatExtension(format: OutputFormat): string {
 
 /**
  * Full client-side image pipeline:
- * 1. Optional signature background cleanup & auto-crop
+ * 1. Optional AI portrait background replacement (MediaPipe Selfie Segmenter, local)
+ *    OR signature background cleanup & auto-crop
  * 2. Resize/fit onto exact target dimensions with white backing
  * 3. Optional Name & DOP white bottom strip
  * 4. Export as PNG or binary-search JPG/WebP quality to stay inside [minKB, maxKB]
@@ -76,6 +79,8 @@ export async function compressToTargetKB(
     cleanSignature = false,
     signatureThreshold = 175,
     autoCropSignature = true,
+    removePortraitBg = false,
+    portraitBgColor = '#FFFFFF',
     stampName = '',
     stampDate = '',
   } = options;
@@ -89,12 +94,17 @@ export async function compressToTargetKB(
 
   const img = await loadImage(file);
 
-  // Stage 1: optionally draw raw source and clean paper background before sizing
   let sourceDrawable: HTMLImageElement | HTMLCanvasElement = img;
   let sourceW = img.naturalWidth;
   let sourceH = img.naturalHeight;
 
-  if (cleanSignature) {
+  if (removePortraitBg && !cleanSignature) {
+    const { removePortraitBackground } = await import('./portraitBgRemover');
+    const bgReplaced = await removePortraitBackground(img, portraitBgColor);
+    sourceDrawable = bgReplaced;
+    sourceW = bgReplaced.width;
+    sourceH = bgReplaced.height;
+  } else if (cleanSignature) {
     const rawCanvas = document.createElement('canvas');
     rawCanvas.width = img.naturalWidth;
     rawCanvas.height = img.naturalHeight;
@@ -113,7 +123,6 @@ export async function compressToTargetKB(
     }
   }
 
-  // Stage 2: target dimensions canvas
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(widthPx);
   canvas.height = Math.round(heightPx);
@@ -121,7 +130,7 @@ export async function compressToTargetKB(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context unavailable in this browser.');
 
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = portraitBgColor || '#FFFFFF';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.imageSmoothingEnabled = true;
@@ -131,7 +140,6 @@ export async function compressToTargetKB(
   const dstRatio = canvas.width / canvas.height;
 
   if (cleanSignature) {
-    // Contain-fit signatures so ink strokes are never clipped off
     let dw = canvas.width;
     let dh = canvas.height;
     if (srcRatio > dstRatio) {
@@ -143,7 +151,6 @@ export async function compressToTargetKB(
     const dy = Math.round((canvas.height - dh) / 2);
     ctx.drawImage(sourceDrawable, 0, 0, sourceW, sourceH, dx, dy, dw, dh);
   } else {
-    // Cover-crop portraits neatly centered
     let sx = 0;
     let sy = 0;
     let sw = sourceW;
@@ -159,12 +166,10 @@ export async function compressToTargetKB(
     ctx.drawImage(sourceDrawable, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
   }
 
-  // Stage 3: optional Name + Date of Photo strip
   if (stampName.trim() || stampDate.trim()) {
     applyPhotoStamp(canvas, { name: stampName, date: stampDate });
   }
 
-  // Stage 4: export (lossless PNG or binary-searched JPG/WebP)
   let bestBlob: Blob | null = null;
   let bestQuality = 1;
 

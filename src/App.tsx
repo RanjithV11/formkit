@@ -1,5 +1,14 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { Coffee, Download, FileText, Image as ImageIcon, SlidersHorizontal, Sparkles, Stamp } from 'lucide-react';
+import {
+  Coffee,
+  Download,
+  FileText,
+  Image as ImageIcon,
+  SlidersHorizontal,
+  Sparkles,
+  Stamp,
+  UserRound,
+} from 'lucide-react';
 import presetsJson from './config/presets.json';
 import sponsorsJson from './config/sponsors.json';
 import { DropZone } from './components/DropZone';
@@ -19,6 +28,12 @@ const sponsorConfig = sponsorsJson as SponsorConfig;
 
 type ActiveTab = 'images' | 'pdf';
 
+const BG_SWATCHES = [
+  { hex: '#FFFFFF', label: 'White' },
+  { hex: '#F3F4F6', label: 'Light Gray' },
+  { hex: '#DCEBFF', label: 'Passport Blue' },
+];
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('images');
 
@@ -33,6 +48,8 @@ export default function App() {
 
   // Polish controls
   const [outputFormat, setOutputFormat] = useState<OutputFormat>('image/jpeg');
+  const [removePortraitBg, setRemovePortraitBg] = useState<boolean>(false);
+  const [portraitBgColor, setPortraitBgColor] = useState<string>('#FFFFFF');
   const [cleanSignature, setCleanSignature] = useState<boolean>(false);
   const [signatureThreshold, setSignatureThreshold] = useState<number>(175);
   const [autoCropSignature, setAutoCropSignature] = useState<boolean>(true);
@@ -50,9 +67,10 @@ export default function App() {
     [selectedPresetId]
   );
 
-  // Guard: never run signature paper-threshold cleaner on face/photo presets
   const isPhotoPreset = activePreset?.docType === 'photo';
+  const isSignaturePreset = activePreset?.docType === 'signature';
   const effectiveCleanSignature = isPhotoPreset ? false : cleanSignature;
+  const effectiveRemovePortraitBg = isSignaturePreset ? false : removePortraitBg;
 
   useEffect(() => {
     return () => {
@@ -68,6 +86,7 @@ export default function App() {
       if (info.detectedKind === 'signature') {
         setSelectedPresetId(info.recommendedPresetId);
         setCleanSignature(true);
+        setRemovePortraitBg(false);
         setEnableStamp(false);
       } else {
         setCleanSignature(false);
@@ -95,6 +114,8 @@ export default function App() {
       minKB,
       maxKB,
       outputFormat,
+      removePortraitBg: effectiveRemovePortraitBg,
+      portraitBgColor,
       cleanSignature: effectiveCleanSignature,
       signatureThreshold,
       autoCropSignature,
@@ -130,6 +151,8 @@ export default function App() {
     customMinKB,
     customMaxKB,
     outputFormat,
+    effectiveRemovePortraitBg,
+    portraitBgColor,
     effectiveCleanSignature,
     signatureThreshold,
     autoCropSignature,
@@ -188,8 +211,8 @@ export default function App() {
             <span className="rounded bg-accent px-1.5 text-zinc-900">exams &amp; forms.</span>
           </h1>
           <p className="text-sm leading-relaxed text-zinc-400">
-            Resize photos, clean signatures, stamp DOP, compress or merge PDFs directly inside your
-            browser. Zero login, zero uploads.
+            Resize photos, replace portrait backgrounds, clean signatures, stamp DOP, and compress
+            or merge PDFs inside your browser. Zero login, zero uploads.
           </p>
         </section>
 
@@ -254,6 +277,7 @@ export default function App() {
                   const preset = presets.find((p) => p.id === id);
                   if (preset?.docType === 'signature') {
                     setCleanSignature(true);
+                    setRemovePortraitBg(false);
                     setEnableStamp(false);
                   } else if (preset?.docType === 'photo') {
                     setCleanSignature(false);
@@ -333,6 +357,67 @@ export default function App() {
                 </div>
               </div>
 
+              {/* AI Portrait Background Remover (for face photos) */}
+              <div
+                className={`rounded-xl border border-borderSubtle bg-card p-3 ${
+                  isSignaturePreset ? 'opacity-60' : ''
+                }`}
+              >
+                <label
+                  className={`flex items-center justify-between gap-3 ${
+                    isSignaturePreset ? 'cursor-not-allowed' : 'cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <UserRound className="h-4 w-4 text-accent" />
+                    <div>
+                      <div className="text-xs font-semibold text-zinc-100">
+                        White portrait background (AI · local)
+                      </div>
+                      <div className="text-[11px] text-zinc-400">
+                        {isSignaturePreset
+                          ? 'For face/passport photos — disabled on Signature presets.'
+                          : 'Replaces walls with pure white; keeps face & clothes natural (~250 KB model loads once).'}
+                      </div>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    disabled={isSignaturePreset}
+                    checked={effectiveRemovePortraitBg}
+                    onChange={(e) => {
+                      setRemovePortraitBg(e.target.checked);
+                      if (e.target.checked) setCleanSignature(false);
+                    }}
+                    className="h-4 w-4 accent-[#f5d565] disabled:cursor-not-allowed"
+                  />
+                </label>
+
+                {effectiveRemovePortraitBg && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-borderSubtle pt-3 text-[11px]">
+                    <span className="text-zinc-400">Background:</span>
+                    {BG_SWATCHES.map((s) => (
+                      <button
+                        key={s.hex}
+                        type="button"
+                        onClick={() => setPortraitBgColor(s.hex)}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 font-medium transition ${
+                          portraitBgColor === s.hex
+                            ? 'border-accent bg-accent/15 text-accent'
+                            : 'border-borderSubtle bg-[#111111] text-zinc-300 hover:border-zinc-500'
+                        }`}
+                      >
+                        <span
+                          className="h-3 w-3 rounded-full border border-zinc-500"
+                          style={{ backgroundColor: s.hex }}
+                        />
+                        <span>{s.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* Signature Cleaner (guarded on Photo presets) */}
               <div
                 className={`rounded-xl border border-borderSubtle bg-card p-3 ${
@@ -361,7 +446,10 @@ export default function App() {
                     type="checkbox"
                     disabled={isPhotoPreset}
                     checked={effectiveCleanSignature}
-                    onChange={(e) => setCleanSignature(e.target.checked)}
+                    onChange={(e) => {
+                      setCleanSignature(e.target.checked);
+                      if (e.target.checked) setRemovePortraitBg(false);
+                    }}
                     className="h-4 w-4 accent-[#f5d565] disabled:cursor-not-allowed"
                   />
                 </label>
@@ -444,7 +532,13 @@ export default function App() {
                   <span>Output Preview</span>
                 </div>
 
-                {processing && <p className="text-xs text-zinc-400">Optimizing locally...</p>}
+                {processing && (
+                  <p className="text-xs text-zinc-400">
+                    {effectiveRemovePortraitBg
+                      ? 'Removing background locally with AI (first run downloads ~250 KB model)...'
+                      : 'Optimizing locally...'}
+                  </p>
+                )}
                 {error && <p className="text-xs text-amber-400">{error}</p>}
 
                 {result && !processing && previewUrl && (
