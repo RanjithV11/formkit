@@ -31,7 +31,7 @@ export default function App() {
   const [customMinKB, setCustomMinKB] = useState<number>(20);
   const [customMaxKB, setCustomMaxKB] = useState<number>(50);
 
-  // Sprint 2 polish controls
+  // Polish controls
   const [outputFormat, setOutputFormat] = useState<OutputFormat>('image/jpeg');
   const [cleanSignature, setCleanSignature] = useState<boolean>(false);
   const [signatureThreshold, setSignatureThreshold] = useState<number>(175);
@@ -50,6 +50,10 @@ export default function App() {
     [selectedPresetId]
   );
 
+  // Guard: never run signature paper-threshold cleaner on face/photo presets
+  const isPhotoPreset = activePreset?.docType === 'photo';
+  const effectiveCleanSignature = isPhotoPreset ? false : cleanSignature;
+
   useEffect(() => {
     return () => {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -65,6 +69,8 @@ export default function App() {
         setSelectedPresetId(info.recommendedPresetId);
         setCleanSignature(true);
         setEnableStamp(false);
+      } else {
+        setCleanSignature(false);
       }
     } catch {
       setSuggestion(null);
@@ -89,7 +95,7 @@ export default function App() {
       minKB,
       maxKB,
       outputFormat,
-      cleanSignature,
+      cleanSignature: effectiveCleanSignature,
       signatureThreshold,
       autoCropSignature,
       stampName: enableStamp ? stampName : '',
@@ -124,7 +130,7 @@ export default function App() {
     customMinKB,
     customMaxKB,
     outputFormat,
-    cleanSignature,
+    effectiveCleanSignature,
     signatureThreshold,
     autoCropSignature,
     enableStamp,
@@ -151,15 +157,27 @@ export default function App() {
             </span>
             <span className="text-lg font-extrabold tracking-tight">FormKit</span>
           </div>
-          <a
-            href={sponsorConfig.tipUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-xs font-bold text-zinc-900 transition hover:brightness-105"
-          >
-            <Coffee className="h-3.5 w-3.5" />
-            <span>Tip</span>
-          </a>
+          <div className="flex items-center gap-2">
+            {sponsorConfig.upiTipUrl && (
+              <a
+                href={sponsorConfig.upiTipUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 rounded-xl border border-accent/40 bg-accent/10 px-2.5 py-1.5 text-xs font-bold text-accent transition hover:bg-accent/20"
+              >
+                <span>₹ UPI</span>
+              </a>
+            )}
+            <a
+              href={sponsorConfig.tipUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-xs font-bold text-zinc-900 transition hover:brightness-105"
+            >
+              <Coffee className="h-3.5 w-3.5" />
+              <span>Tip</span>
+            </a>
+          </div>
         </header>
 
         {/* Hero */}
@@ -287,7 +305,7 @@ export default function App() {
               )}
             </section>
 
-            {/* Sprint 2 Polish Tools */}
+            {/* Polish Tools */}
             <section className="space-y-3 rounded-2xl border border-borderSubtle bg-[#131313] p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
@@ -315,29 +333,40 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Signature Cleaner */}
-              <div className="rounded-xl border border-borderSubtle bg-card p-3">
-                <label className="flex cursor-pointer items-center justify-between gap-3">
+              {/* Signature Cleaner (guarded on Photo presets) */}
+              <div
+                className={`rounded-xl border border-borderSubtle bg-card p-3 ${
+                  isPhotoPreset ? 'opacity-60' : ''
+                }`}
+              >
+                <label
+                  className={`flex items-center justify-between gap-3 ${
+                    isPhotoPreset ? 'cursor-not-allowed' : 'cursor-pointer'
+                  }`}
+                >
                   <div className="flex items-center gap-2">
                     <Sparkles className="h-4 w-4 text-accent" />
                     <div>
                       <div className="text-xs font-semibold text-zinc-100">
-                        Signature background cleaner
+                        Signature background cleaner (ink scans only)
                       </div>
                       <div className="text-[11px] text-zinc-400">
-                        Turns paper shadows pure white &amp; sharpens ink
+                        {isPhotoPreset
+                          ? 'Disabled on Photo presets to keep skin tone & lighting natural.'
+                          : 'Turns paper shadows pure white & sharpens ink'}
                       </div>
                     </div>
                   </div>
                   <input
                     type="checkbox"
-                    checked={cleanSignature}
+                    disabled={isPhotoPreset}
+                    checked={effectiveCleanSignature}
                     onChange={(e) => setCleanSignature(e.target.checked)}
-                    className="h-4 w-4 accent-[#f5d565]"
+                    className="h-4 w-4 accent-[#f5d565] disabled:cursor-not-allowed"
                   />
                 </label>
 
-                {cleanSignature && (
+                {effectiveCleanSignature && (
                   <div className="mt-3 space-y-2 border-t border-borderSubtle pt-3 text-[11px] text-zinc-400">
                     <div className="flex items-center justify-between">
                       <span>Whitening threshold</span>
@@ -474,7 +503,7 @@ export default function App() {
 
         {/* Footer */}
         <footer className="pb-6 text-center text-[11px] text-zinc-500">
-          FormKit Sprint 3 · 100% Client-Side · Zero Server Storage
+          FormKit · 100% Client-Side · Zero Server Storage
         </footer>
       </main>
     </div>
