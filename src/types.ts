@@ -1,4 +1,5 @@
 export type DocType = 'photo' | 'signature' | 'custom';
+export type OutputFormat = 'image/jpeg' | 'image/png' | 'image/webp';
 
 export interface ExamPreset {
   id: string;
@@ -37,6 +38,7 @@ export interface ProcessingResult {
   widthPx: number;
   heightPx: number;
   qualityUsed: number;
+  outputFormat: OutputFormat;
   passedTarget: boolean;
   statusMessage: string;
   processingMs: number;

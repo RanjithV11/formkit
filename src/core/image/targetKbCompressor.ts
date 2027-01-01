@@ -1,11 +1,19 @@
-import { ProcessingResult } from '../../types';
+import { OutputFormat, ProcessingResult } from '../../types';
+import { applyPhotoStamp } from './photoStamp';
+import { cleanSignatureCanvas } from './signatureCleaner';
 
 export interface CompressOptions {
   widthPx: number;
   heightPx: number;
   minKB: number;
   maxKB: number;
+  outputFormat?: OutputFormat;
   outputName?: string;
+  cleanSignature?: boolean;
+  signatureThreshold?: number;
+  autoCropSignature?: boolean;
+  stampName?: string;
+  stampDate?: string;
 }
 
 function loadImage(file: File): Promise<HTMLImageElement> {
@@ -24,29 +32,53 @@ function loadImage(file: File): Promise<HTMLImageElement> {
   });
 }
 
-function canvasToJpegBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  format: OutputFormat,
+  quality?: number
+): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
         if (!blob) reject(new Error('Failed to export image from browser canvas.'));
         else resolve(blob);
       },
-      'image/jpeg',
-      quality
+      format,
+      format === 'image/png' ? undefined : quality
     );
   });
 }
 
+function formatExtension(format: OutputFormat): string {
+  if (format === 'image/png') return 'png';
+  if (format === 'image/webp') return 'webp';
+  return 'jpg';
+}
+
 /**
- * Center-crops and resizes an image onto a white-backed canvas (so transparent PNGs
- * never turn black in JPG), then binary-searches JPEG quality to stay within [minKB, maxKB].
+ * Full client-side image pipeline:
+ * 1. Optional signature background cleanup & auto-crop
+ * 2. Resize/fit onto exact target dimensions with white backing
+ * 3. Optional Name & DOP white bottom strip
+ * 4. Export as PNG or binary-search JPG/WebP quality to stay inside [minKB, maxKB]
  */
 export async function compressToTargetKB(
   file: File,
   options: CompressOptions
 ): Promise<ProcessingResult> {
   const start = performance.now();
-  const { widthPx, heightPx, minKB, maxKB } = options;
+  const {
+    widthPx,
+    heightPx,
+    minKB,
+    maxKB,
+    outputFormat = 'image/jpeg',
+    cleanSignature = false,
+    signatureThreshold = 175,
+    autoCropSignature = true,
+    stampName = '',
+    stampDate = '',
+  } = options;
 
   if (widthPx < 20 || heightPx < 20 || widthPx > 4000 || heightPx > 4000) {
     throw new Error('Dimensions must be between 20px and 4000px.');
@@ -56,6 +88,32 @@ export async function compressToTargetKB(
   }
 
   const img = await loadImage(file);
+
+  // Stage 1: optionally draw raw source and clean paper background before sizing
+  let sourceDrawable: HTMLImageElement | HTMLCanvasElement = img;
+  let sourceW = img.naturalWidth;
+  let sourceH = img.naturalHeight;
+
+  if (cleanSignature) {
+    const rawCanvas = document.createElement('canvas');
+    rawCanvas.width = img.naturalWidth;
+    rawCanvas.height = img.naturalHeight;
+    const rawCtx = rawCanvas.getContext('2d');
+    if (rawCtx) {
+      rawCtx.fillStyle = '#FFFFFF';
+      rawCtx.fillRect(0, 0, rawCanvas.width, rawCanvas.height);
+      rawCtx.drawImage(img, 0, 0);
+      const cleaned = cleanSignatureCanvas(rawCanvas, {
+        threshold: signatureThreshold,
+        autoCrop: autoCropSignature,
+      });
+      sourceDrawable = cleaned;
+      sourceW = cleaned.width;
+      sourceH = cleaned.height;
+    }
+  }
+
+  // Stage 2: target dimensions canvas
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(widthPx);
   canvas.height = Math.round(heightPx);
@@ -63,77 +121,106 @@ export async function compressToTargetKB(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context unavailable in this browser.');
 
-  // White background ensures transparent PNG signatures export cleanly as JPG
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Center crop (object-fit: cover)
-  const srcRatio = img.naturalWidth / img.naturalHeight;
-  const dstRatio = canvas.width / canvas.height;
-  let sx = 0;
-  let sy = 0;
-  let sw = img.naturalWidth;
-  let sh = img.naturalHeight;
-
-  if (srcRatio > dstRatio) {
-    sw = img.naturalHeight * dstRatio;
-    sx = (img.naturalWidth - sw) / 2;
-  } else if (srcRatio < dstRatio) {
-    sh = img.naturalWidth / dstRatio;
-    sy = (img.naturalHeight - sh) / 2;
-  }
-
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
-  // Binary search JPEG quality to maximize clarity under maxKB
-  let low = 0.08;
-  let high = 0.98;
-  let bestBlob: Blob | null = null;
-  let bestQuality = 0.08;
+  const srcRatio = sourceW / Math.max(1, sourceH);
+  const dstRatio = canvas.width / canvas.height;
 
-  for (let i = 0; i < 8; i++) {
-    const mid = (low + high) / 2;
-    const candidate = await canvasToJpegBlob(canvas, mid);
-    const sizeKB = candidate.size / 1024;
-
-    if (sizeKB <= maxKB) {
-      bestBlob = candidate;
-      bestQuality = mid;
-      low = mid;
+  if (cleanSignature) {
+    // Contain-fit signatures so ink strokes are never clipped off
+    let dw = canvas.width;
+    let dh = canvas.height;
+    if (srcRatio > dstRatio) {
+      dh = Math.round(canvas.width / srcRatio);
     } else {
-      high = mid;
+      dw = Math.round(canvas.height * srcRatio);
+    }
+    const dx = Math.round((canvas.width - dw) / 2);
+    const dy = Math.round((canvas.height - dh) / 2);
+    ctx.drawImage(sourceDrawable, 0, 0, sourceW, sourceH, dx, dy, dw, dh);
+  } else {
+    // Cover-crop portraits neatly centered
+    let sx = 0;
+    let sy = 0;
+    let sw = sourceW;
+    let sh = sourceH;
+
+    if (srcRatio > dstRatio) {
+      sw = sourceH * dstRatio;
+      sx = (sourceW - sw) / 2;
+    } else if (srcRatio < dstRatio) {
+      sh = sourceW / dstRatio;
+      sy = (sourceH - sh) / 2;
+    }
+    ctx.drawImage(sourceDrawable, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  }
+
+  // Stage 3: optional Name + Date of Photo strip
+  if (stampName.trim() || stampDate.trim()) {
+    applyPhotoStamp(canvas, { name: stampName, date: stampDate });
+  }
+
+  // Stage 4: export (lossless PNG or binary-searched JPG/WebP)
+  let bestBlob: Blob | null = null;
+  let bestQuality = 1;
+
+  if (outputFormat === 'image/png') {
+    bestBlob = await canvasToBlob(canvas, 'image/png');
+    bestQuality = 1;
+  } else {
+    let low = 0.08;
+    let high = 0.98;
+    bestQuality = 0.08;
+
+    for (let i = 0; i < 8; i++) {
+      const mid = (low + high) / 2;
+      const candidate = await canvasToBlob(canvas, outputFormat, mid);
+      const sizeKB = candidate.size / 1024;
+
+      if (sizeKB <= maxKB) {
+        bestBlob = candidate;
+        bestQuality = mid;
+        low = mid;
+      } else {
+        high = mid;
+      }
+    }
+
+    if (!bestBlob) {
+      bestBlob = await canvasToBlob(canvas, outputFormat, 0.05);
+      bestQuality = 0.05;
+    }
+
+    const currentKB = bestBlob.size / 1024;
+    if (currentKB < minKB && bestQuality < 0.98) {
+      const maxBlob = await canvasToBlob(canvas, outputFormat, 0.98);
+      if (maxBlob.size / 1024 <= maxKB) {
+        bestBlob = maxBlob;
+        bestQuality = 0.98;
+      }
     }
   }
 
-  // Fallback if even lowest quality exceeds maxKB
-  if (!bestBlob) {
-    bestBlob = await canvasToJpegBlob(canvas, 0.05);
-    bestQuality = 0.05;
-  }
-
-  let outputKB = bestBlob.size / 1024;
-  // If below minKB, try max quality so small crisp photos fill the range better
-  if (outputKB < minKB && bestQuality < 0.98) {
-    const maxBlob = await canvasToJpegBlob(canvas, 0.98);
-    if (maxBlob.size / 1024 <= maxKB) {
-      bestBlob = maxBlob;
-      bestQuality = 0.98;
-      outputKB = bestBlob.size / 1024;
-    }
-  }
-
+  const outputKB = bestBlob.size / 1024;
   const passedTarget = outputKB >= minKB && outputKB <= maxKB;
   let statusMessage = `Ready (${outputKB.toFixed(1)} KB is inside ${minKB}–${maxKB} KB)`;
+
   if (outputKB > maxKB) {
-    statusMessage = `Above max limit (${outputKB.toFixed(1)} KB > ${maxKB} KB). Try smaller dimensions.`;
+    statusMessage =
+      outputFormat === 'image/png'
+        ? `PNG is ${outputKB.toFixed(1)} KB (> ${maxKB} KB). Switch to JPG or WebP to hit target size.`
+        : `Above max limit (${outputKB.toFixed(1)} KB > ${maxKB} KB). Try smaller dimensions.`;
   } else if (outputKB < minKB) {
-    statusMessage = `Slightly below min (${outputKB.toFixed(1)} KB < ${minKB} KB). Image may already be very simple.`;
+    statusMessage = `Below min (${outputKB.toFixed(1)} KB < ${minKB} KB). Image is very clean/simple.`;
   }
 
   const baseName = file.name.replace(/\.[^/.]+$/, '');
-  const filename = options.outputName || `${baseName}-${canvas.width}x${canvas.height}.jpg`;
+  const ext = formatExtension(outputFormat);
+  const filename = options.outputName || `${baseName}-${canvas.width}x${canvas.height}.${ext}`;
 
   return {
     blob: bestBlob,
@@ -143,6 +230,7 @@ export async function compressToTargetKB(
     widthPx: canvas.width,
     heightPx: canvas.height,
     qualityUsed: Math.round(bestQuality * 100),
+    outputFormat,
     passedTarget,
     statusMessage,
     processingMs: Math.round(performance.now() - start),
