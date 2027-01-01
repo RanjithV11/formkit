@@ -26,6 +26,7 @@ export interface SponsorSlot {
 export interface SponsorConfig {
   contactUrl: string;
   tipUrl: string;
+  upiTipUrl?: string;
   tipLabel: string;
   slots: SponsorSlot[];
 }
