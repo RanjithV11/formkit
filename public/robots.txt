@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://formkit.rkoranjith321.workers.dev/sitemap.xml
