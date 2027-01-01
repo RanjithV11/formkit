@@ -94,7 +94,7 @@ export async function compressPdfToTargetKB(
   const bestVectorKB = bestVectorBytes.byteLength / 1024;
 
   if (bestVectorKB <= targetKB) {
-    const blob = new Blob([bestVectorBytes], { type: 'application/pdf' });
+    const blob = new Blob([new Uint8Array(bestVectorBytes)], { type: 'application/pdf' });
     return {
       blob,
       filename: `${baseName}-${targetKB}kb.pdf`,
@@ -130,7 +130,7 @@ export async function compressPdfToTargetKB(
 
   // Protect crisp text/vector PDFs from silent blurring!
   if (isTextHeavy && !forceRasterize) {
-    const blob = new Blob([bestVectorBytes], { type: 'application/pdf' });
+    const blob = new Blob([new Uint8Array(bestVectorBytes)], { type: 'application/pdf' });
     return {
       blob,
       filename: `${baseName}-sharp.pdf`,
@@ -165,7 +165,7 @@ export async function compressPdfToTargetKB(
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    await page.render({ canvasContext: ctx, viewport: renderViewport }).promise;
+    await page.render({ canvas, canvasContext: ctx, viewport: renderViewport }).promise;
     if (grayscale) applyGrayscale(canvas);
 
     const jpgBytes = await compressCanvasToBudget(canvas, perPageBudget);
@@ -185,7 +185,7 @@ export async function compressPdfToTargetKB(
 
   // Hard guard: NEVER return a file bigger than the sharp vector/original PDF
   if (rasterBytes.byteLength >= bestVectorBytes.byteLength) {
-    const blob = new Blob([bestVectorBytes], { type: 'application/pdf' });
+    const blob = new Blob([new Uint8Array(bestVectorBytes)], { type: 'application/pdf' });
     return {
       blob,
       filename: `${baseName}-best.pdf`,
@@ -198,7 +198,7 @@ export async function compressPdfToTargetKB(
     };
   }
 
-  const blob = new Blob([rasterBytes], { type: 'application/pdf' });
+  const blob = new Blob([new Uint8Array(rasterBytes)], { type: 'application/pdf' });
   const finalKB = blob.size / 1024;
 
   return {

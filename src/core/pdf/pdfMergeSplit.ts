@@ -64,7 +64,7 @@ export async function extractPdfPages(file: File, pageRangeText: string): Promis
   outDoc.setCreator('FormKit');
 
   const outBytes = await outDoc.save({ useObjectStreams: true });
-  const blob = new Blob([outBytes], { type: 'application/pdf' });
+  const blob = new Blob([new Uint8Array(outBytes)], { type: 'application/pdf' });
   const baseName = file.name.replace(/\.pdf$/i, '');
 
   return {
@@ -105,7 +105,7 @@ export async function mergePdfs(files: File[]): Promise<PdfResult> {
   merged.setCreator('FormKit');
 
   const outBytes = await merged.save({ useObjectStreams: true });
-  const blob = new Blob([outBytes], { type: 'application/pdf' });
+  const blob = new Blob([new Uint8Array(outBytes)], { type: 'application/pdf' });
 
   return {
     blob,
@@ -228,7 +228,7 @@ export async function imagesToPdf(
 
   pdfDoc.setCreator('FormKit');
   const outBytes = await pdfDoc.save({ useObjectStreams: true });
-  const blob = new Blob([outBytes], { type: 'application/pdf' });
+  const blob = new Blob([new Uint8Array(outBytes)], { type: 'application/pdf' });
   const outKB = blob.size / 1024;
   const passed = targetMaxKB ? outKB <= targetMaxKB : true;
 
