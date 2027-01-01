@@ -1,14 +1,15 @@
 {
-  "contactUrl": "mailto:hello@example.com?subject=FormKit%20Sponsor%20Slot",
-  "tipUrl": "https://buymeacoffee.com/",
+  "contactUrl": "mailto:workwithranjithv@gmail.com?subject=FormKit%20Sponsor%20Slot",
+  "tipUrl": "https://buymeacoffee.com/ranjithv11",
+  "upiTipUrl": "https://razorpay.me/@vemularanjith",
   "tipLabel": "Support / Buy me a coffee",
   "slots": [
     {
       "id": "featured-1",
       "status": "open",
       "name": "Your brand here",
-      "tagline": "Featured slot \u00b7 Reach students & exam applicants",
-      "url": "mailto:hello@example.com?subject=Featured%20Sponsor%20Slot",
+      "tagline": "Featured slot · Reach students & exam applicants",
+      "url": "mailto:workwithranjithv@gmail.com?subject=Featured%20Sponsor%20Slot",
       "badge": "Open"
     },
     {
@@ -16,14 +17,14 @@
       "status": "open",
       "name": "Sponsor this tool",
       "tagline": "Ideal for exam prep, mock tests & resume tools",
-      "url": "mailto:hello@example.com?subject=FormKit%20Sponsor%20Slot"
+      "url": "mailto:workwithranjithv@gmail.com?subject=FormKit%20Sponsor%20Slot"
     },
     {
       "id": "slot-3",
       "status": "open",
       "name": "Your brand here",
-      "tagline": "This slot is open \u00b7 Contact to book",
-      "url": "mailto:hello@example.com?subject=FormKit%20Sponsor%20Slot"
+      "tagline": "This slot is open · Contact to book",
+      "url": "mailto:workwithranjithv@gmail.com?subject=FormKit%20Sponsor%20Slot"
     }
   ]
 }
